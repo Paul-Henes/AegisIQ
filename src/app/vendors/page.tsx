@@ -1,10 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Header } from "@/components/layout/Header";
 import { RiskBadge } from "@/components/shared/RiskBadge";
 import { Card, CardContent } from "@/components/ui/card";
-import { mockVendors } from "@/lib/data/mock-data";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { useWorkspace } from "@/lib/data/workspace-store";
 import {
   Building2,
   Search,
@@ -16,6 +23,7 @@ import {
   AlertTriangle,
   CheckCircle2,
 } from "lucide-react";
+import type { Vendor } from "@/lib/types";
 
 const SECURITY_POSTURE_COLORS: Record<string, string> = {
   Poor: "bg-red-50 text-red-700 ring-1 ring-red-200",
@@ -34,28 +42,114 @@ const AI_INVOLVEMENT_COLORS: Record<string, string> = {
 };
 
 export default function VendorsPage() {
+  const { data, addVendor } = useWorkspace();
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [filterRisk, setFilterRisk] = useState("All");
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({
+    name: "",
+    serviceType: "",
+    dataProcessed: "",
+    aiInvolvement: "Low" as Vendor["aiInvolvement"],
+    contractCriticality: "Medium" as Vendor["contractCriticality"],
+    securityPosture: "Adequate" as Vendor["securityPosture"],
+    region: "",
+    subprocessors: "",
+    complianceDocsAvailable: true,
+    riskScore: 25,
+    certifications: "",
+    notes: "",
+  });
 
-  const filtered = mockVendors.filter((v) => {
+  const filtered = data.vendors.filter((v) => {
     const matchesSearch = v.name.toLowerCase().includes(search.toLowerCase()) || v.serviceType.toLowerCase().includes(search.toLowerCase());
     const matchesRisk = filterRisk === "All" || v.riskRating === filterRisk;
     return matchesSearch && matchesRisk;
   });
 
-  const avgScore = Math.round(mockVendors.reduce((s, v) => s + v.riskScore, 0) / mockVendors.length);
+  const avgScore = data.vendors.length
+    ? Math.round(data.vendors.reduce((s, v) => s + v.riskScore, 0) / data.vendors.length)
+    : 0;
+
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!form.name.trim()) return;
+    addVendor({
+      ...form,
+      name: form.name.trim(),
+      serviceType: form.serviceType.trim(),
+      region: form.region.trim(),
+      dataProcessed: form.dataProcessed.split(",").map((item) => item.trim()).filter(Boolean),
+      subprocessors: form.subprocessors.split(",").map((item) => item.trim()).filter(Boolean),
+      certifications: form.certifications.split(",").map((item) => item.trim()).filter(Boolean),
+      notes: form.notes.trim(),
+      riskScore: Number(form.riskScore),
+    });
+    setForm({
+      name: "",
+      serviceType: "",
+      dataProcessed: "",
+      aiInvolvement: "Low",
+      contractCriticality: "Medium",
+      securityPosture: "Adequate",
+      region: "",
+      subprocessors: "",
+      complianceDocsAvailable: true,
+      riskScore: 25,
+      certifications: "",
+      notes: "",
+    });
+    setOpen(false);
+  }
+
+  const inputClass = "w-full rounded-lg border border-slate-200 bg-white px-3.5 py-3 text-[15px] text-slate-900 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100";
 
   return (
     <div className="flex-1">
       <Header
         title="Vendor Risk Management"
-        subtitle={`${mockVendors.length} vendors registered · Average risk score: ${avgScore}`}
+        subtitle={`${data.vendors.length} vendors registered · Average risk score: ${avgScore}`}
         actions={
-          <button className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-[13px] font-semibold rounded-lg hover:bg-blue-700 transition-colors cursor-pointer">
-            <Plus className="w-4 h-4" />
-            Add Vendor
-          </button>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white text-[15px] font-semibold rounded-lg hover:bg-blue-700 transition-colors cursor-pointer">
+              <Plus className="w-4 h-4" />
+              Add Vendor
+            </DialogTrigger>
+            <DialogContent className="max-w-3xl p-6">
+              <DialogHeader>
+                <DialogTitle className="text-[22px] font-bold">Vendor anlegen</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleSubmit} className="grid gap-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <input className={inputClass} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Vendor name" required />
+                  <input className={inputClass} value={form.serviceType} onChange={(e) => setForm({ ...form, serviceType: e.target.value })} placeholder="Service type" />
+                  <input className={inputClass} value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value })} placeholder="Region" />
+                  <input className={inputClass} type="number" min={0} max={100} value={form.riskScore} onChange={(e) => setForm({ ...form, riskScore: Number(e.target.value) })} placeholder="Risk score 0-100" />
+                  <select className={inputClass} value={form.aiInvolvement} onChange={(e) => setForm({ ...form, aiInvolvement: e.target.value as Vendor["aiInvolvement"] })}>
+                    {["None", "Low", "Medium", "High", "Core"].map((item) => <option key={item}>{item}</option>)}
+                  </select>
+                  <select className={inputClass} value={form.contractCriticality} onChange={(e) => setForm({ ...form, contractCriticality: e.target.value as Vendor["contractCriticality"] })}>
+                    {["Low", "Medium", "High", "Critical"].map((item) => <option key={item}>{item}</option>)}
+                  </select>
+                  <select className={inputClass} value={form.securityPosture} onChange={(e) => setForm({ ...form, securityPosture: e.target.value as Vendor["securityPosture"] })}>
+                    {["Poor", "Basic", "Adequate", "Strong", "Excellent"].map((item) => <option key={item}>{item}</option>)}
+                  </select>
+                  <label className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-3 text-[15px] font-semibold text-slate-700">
+                    <input type="checkbox" checked={form.complianceDocsAvailable} onChange={(e) => setForm({ ...form, complianceDocsAvailable: e.target.checked })} />
+                    Compliance docs available
+                  </label>
+                </div>
+                <input className={inputClass} value={form.dataProcessed} onChange={(e) => setForm({ ...form, dataProcessed: e.target.value })} placeholder="Data processed, comma separated" />
+                <input className={inputClass} value={form.subprocessors} onChange={(e) => setForm({ ...form, subprocessors: e.target.value })} placeholder="Subprocessors, comma separated" />
+                <input className={inputClass} value={form.certifications} onChange={(e) => setForm({ ...form, certifications: e.target.value })} placeholder="Certifications, comma separated" />
+                <textarea className={`${inputClass} min-h-24`} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Notes" />
+                <button type="submit" className="justify-self-end rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700">
+                  Vendor speichern
+                </button>
+              </form>
+            </DialogContent>
+          </Dialog>
         }
       />
 
@@ -63,10 +157,10 @@ export default function VendorsPage() {
         {/* Summary Row */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[
-            { label: "Total Vendors", value: mockVendors.length, color: "text-slate-900" },
-            { label: "High Risk", value: mockVendors.filter((v) => v.riskRating === "High" || v.riskRating === "Critical").length, color: "text-red-600" },
-            { label: "AI-Involved", value: mockVendors.filter((v) => v.aiInvolvement !== "None").length, color: "text-orange-600" },
-            { label: "With Compliance Docs", value: mockVendors.filter((v) => v.complianceDocsAvailable).length, color: "text-emerald-600" },
+            { label: "Total Vendors", value: data.vendors.length, color: "text-slate-900" },
+            { label: "High Risk", value: data.vendors.filter((v) => v.riskRating === "High" || v.riskRating === "Critical").length, color: "text-red-600" },
+            { label: "AI-Involved", value: data.vendors.filter((v) => v.aiInvolvement !== "None").length, color: "text-orange-600" },
+            { label: "With Compliance Docs", value: data.vendors.filter((v) => v.complianceDocsAvailable).length, color: "text-emerald-600" },
           ].map((item) => (
             <Card key={item.label} className="border-blue-100 shadow-none">
               <CardContent className="p-5">
@@ -102,6 +196,13 @@ export default function VendorsPage() {
         </div>
 
         {/* Vendor Cards */}
+        {filtered.length === 0 ? (
+          <div className="bg-white border border-slate-200 rounded-2xl p-16 text-center">
+            <Building2 className="w-10 h-10 text-slate-300 mx-auto mb-3" strokeWidth={1.5} />
+            <p className="text-slate-600 font-semibold text-[16px]">Noch keine Vendors gefunden</p>
+            <p className="text-slate-400 text-[14px] mt-1">Lege deinen ersten Anbieter oben rechts an.</p>
+          </div>
+        ) : (
         <div className="space-y-3">
           {filtered.map((vendor) => (
             <div key={vendor.id} className={`bg-white border-l-4 border rounded-2xl overflow-hidden hover:shadow-md hover:shadow-blue-50 transition-all ${
@@ -209,6 +310,7 @@ export default function VendorsPage() {
             </div>
           ))}
         </div>
+        )}
       </div>
     </div>
   );

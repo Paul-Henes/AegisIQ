@@ -1,6 +1,7 @@
 "use client";
 
 import { Bell } from "lucide-react";
+import { AppGuideButton } from "@/components/layout/AppGuideButton";
 
 interface HeaderProps {
   title: string;
@@ -23,6 +24,7 @@ export function Header({ title, subtitle, actions }: HeaderProps) {
 
         <div className="flex items-center gap-2.5 flex-shrink-0">
           {actions}
+          <AppGuideButton />
           <button
             className="relative p-2.5 rounded-xl text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
             aria-label="Benachrichtigungen"

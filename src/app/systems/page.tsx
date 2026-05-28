@@ -1,12 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Header } from "@/components/layout/Header";
 import { RiskBadge } from "@/components/shared/RiskBadge";
-import { mockAISystems } from "@/lib/data/mock-data";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { useWorkspace } from "@/lib/data/workspace-store";
 import { Bot, Plus, Search, ChevronRight, Calendar, User, Cpu } from "lucide-react";
 import Link from "next/link";
-import type { RiskLevel } from "@/lib/types";
+import type { AISystemType, DeploymentStatus, RiskLevel } from "@/lib/types";
 
 const STATUS_STYLES: Record<string, string> = {
   Production:  "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
@@ -31,10 +38,25 @@ function scoreColor(s: number) {
 }
 
 export default function SystemsPage() {
+  const { data, addSystem } = useWorkspace();
   const [search, setSearch] = useState("");
   const [filterRisk, setFilterRisk] = useState<string>("All");
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({
+    name: "",
+    description: "",
+    businessOwner: "",
+    department: "",
+    purpose: "",
+    aiType: "Generative AI" as AISystemType,
+    dataUsed: "",
+    externalProvider: "",
+    criticality: "Medium" as RiskLevel,
+    deploymentStatus: "Pilot" as DeploymentStatus,
+    tags: "",
+  });
 
-  const filtered = mockAISystems.filter((s) => {
+  const filtered = data.systems.filter((s) => {
     const matchesSearch =
       s.name.toLowerCase().includes(search.toLowerCase()) ||
       s.department.toLowerCase().includes(search.toLowerCase()) ||
@@ -43,16 +65,82 @@ export default function SystemsPage() {
     return matchesSearch && matchesRisk;
   });
 
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!form.name.trim()) return;
+
+    addSystem({
+      name: form.name.trim(),
+      description: form.description.trim(),
+      businessOwner: form.businessOwner.trim(),
+      department: form.department.trim(),
+      purpose: form.purpose.trim(),
+      aiType: form.aiType,
+      dataUsed: form.dataUsed.split(",").map((item) => item.trim()).filter(Boolean),
+      externalProvider: form.externalProvider.trim() || null,
+      criticality: form.criticality,
+      deploymentStatus: form.deploymentStatus,
+      tags: form.tags.split(",").map((item) => item.trim()).filter(Boolean),
+    });
+    setForm({
+      name: "",
+      description: "",
+      businessOwner: "",
+      department: "",
+      purpose: "",
+      aiType: "Generative AI",
+      dataUsed: "",
+      externalProvider: "",
+      criticality: "Medium",
+      deploymentStatus: "Pilot",
+      tags: "",
+    });
+    setOpen(false);
+  }
+
+  const inputClass = "w-full rounded-lg border border-slate-200 bg-white px-3.5 py-3 text-[15px] text-slate-900 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100";
+
   return (
     <div className="flex-1">
       <Header
         title="AI Systems Inventory"
-        subtitle={`${mockAISystems.length} systems · ${mockAISystems.filter((s) => s.riskClassification === "High" || s.riskClassification === "Critical").length} require attention`}
+        subtitle={`${data.systems.length} systems · ${data.systems.filter((s) => s.riskClassification === "High" || s.riskClassification === "Critical").length} require attention`}
         actions={
-          <button className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-[13px] font-semibold rounded-lg hover:bg-blue-700 transition-colors cursor-pointer">
-            <Plus className="w-4 h-4" strokeWidth={2.5} />
-            Add System
-          </button>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white text-[15px] font-semibold rounded-lg hover:bg-blue-700 transition-colors cursor-pointer">
+              <Plus className="w-4 h-4" strokeWidth={2.5} />
+              Add System
+            </DialogTrigger>
+            <DialogContent className="max-w-3xl p-6">
+              <DialogHeader>
+                <DialogTitle className="text-[22px] font-bold">AI-System anlegen</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleSubmit} className="grid gap-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <input className={inputClass} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Systemname" required />
+                  <input className={inputClass} value={form.businessOwner} onChange={(e) => setForm({ ...form, businessOwner: e.target.value })} placeholder="Business Owner" />
+                  <input className={inputClass} value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} placeholder="Department" />
+                  <input className={inputClass} value={form.externalProvider} onChange={(e) => setForm({ ...form, externalProvider: e.target.value })} placeholder="Provider, optional" />
+                  <select className={inputClass} value={form.aiType} onChange={(e) => setForm({ ...form, aiType: e.target.value as AISystemType })}>
+                    {["Generative AI", "Predictive Model", "Classification", "NLP / Text", "Computer Vision", "Recommendation System", "Decision Support", "Process Automation"].map((type) => <option key={type}>{type}</option>)}
+                  </select>
+                  <select className={inputClass} value={form.deploymentStatus} onChange={(e) => setForm({ ...form, deploymentStatus: e.target.value as DeploymentStatus })}>
+                    {["Pilot", "Development", "Staging", "Production", "Deprecated"].map((status) => <option key={status}>{status}</option>)}
+                  </select>
+                  <select className={inputClass} value={form.criticality} onChange={(e) => setForm({ ...form, criticality: e.target.value as RiskLevel })}>
+                    {["Low", "Medium", "High", "Critical"].map((level) => <option key={level}>{level}</option>)}
+                  </select>
+                  <input className={inputClass} value={form.dataUsed} onChange={(e) => setForm({ ...form, dataUsed: e.target.value })} placeholder="Data used, comma separated" />
+                </div>
+                <textarea className={`${inputClass} min-h-24`} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Kurzbeschreibung" />
+                <textarea className={`${inputClass} min-h-24`} value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} placeholder="Business purpose" />
+                <input className={inputClass} value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} placeholder="Tags, comma separated" />
+                <button type="submit" className="justify-self-end rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700">
+                  System speichern
+                </button>
+              </form>
+            </DialogContent>
+          </Dialog>
         }
       />
 
@@ -61,7 +149,7 @@ export default function SystemsPage() {
         {/* Summary counts */}
         <div className="grid grid-cols-4 gap-4">
           {(["Critical", "High", "Medium", "Low"] as RiskLevel[]).map((level) => {
-            const count = mockAISystems.filter((s) => s.riskClassification === level).length;
+            const count = data.systems.filter((s) => s.riskClassification === level).length;
             return (
               <button
                 key={level}

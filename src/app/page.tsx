@@ -23,11 +23,8 @@ import {
   ArrowRight,
 } from "lucide-react";
 import {
-  mockDashboardMetrics,
-  mockAISystems,
-  mockRecommendations,
-  mockAuditLogs,
-} from "@/lib/data/mock-data";
+  useWorkspace,
+} from "@/lib/data/workspace-store";
 import Link from "next/link";
 import { AIAnalystPanel } from "@/components/dashboard/AIAnalystPanel";
 
@@ -39,18 +36,19 @@ function scoreColor(score: number): string {
 }
 
 export default function DashboardPage() {
-  const m = mockDashboardMetrics;
-  const recentSystems = mockAISystems.slice(0, 4);
-  const topRecs = mockRecommendations
+  const { data, metrics: m } = useWorkspace();
+  const recentSystems = data.systems.slice(0, 4);
+  const topRecs = data.recommendations
     .filter((r) => r.priority === "Critical" || r.priority === "High")
     .slice(0, 4);
-  const recentAudit = mockAuditLogs.slice(0, 5);
+  const recentAudit = data.auditLogs.slice(0, 5);
+  const companyName = data.company.name || "Workspace";
 
   return (
     <div className="flex-1">
       <Header
         title="Risk Dashboard"
-        subtitle="NovaTech Solutions · November 22, 2025"
+        subtitle={`${companyName} · Eigene Risikodaten`}
       />
 
       <div className="p-5 sm:p-8 space-y-7">
@@ -71,7 +69,9 @@ export default function DashboardPage() {
               </span>
             </div>
             <p className="text-blue-100/70 text-[16px] mt-3 max-w-2xl">
-              Score decreased 14 points over 6 months — trending in the right direction.
+              {data.systems.length
+                ? "Live score based on your saved AI systems and assessments."
+                : "Add your first AI system to start building a real risk portfolio."}
             </p>
           </div>
 
@@ -99,7 +99,7 @@ export default function DashboardPage() {
           <StatCard
             title="AI Systems Assessed"
             value={m.totalSystems}
-            subtitle="2 require attention"
+            subtitle={`${m.highRiskSystems} require attention`}
             icon={Bot}
             iconColor="text-blue-600"
             iconBg="bg-blue-50"
@@ -107,7 +107,7 @@ export default function DashboardPage() {
           <StatCard
             title="High-Risk Systems"
             value={m.highRiskSystems}
-            subtitle="1 Critical · 1 High"
+            subtitle={`${data.systems.filter((s) => s.riskClassification === "Critical").length} Critical · ${data.systems.filter((s) => s.riskClassification === "High").length} High`}
             icon={AlertTriangle}
             iconColor="text-red-500"
             iconBg="bg-red-50"
@@ -146,13 +146,16 @@ export default function DashboardPage() {
                 </div>
                 <span className="flex items-center gap-1.5 text-[13px] text-emerald-600 font-semibold bg-emerald-50 px-3 py-1 rounded-full">
                   <TrendingDown className="w-3.5 h-3.5" strokeWidth={2.5} />
-                  −14 pts
+                  Live
                 </span>
               </div>
             </CardHeader>
             <CardContent className="px-6 pb-5">
               <ResponsiveContainer width="100%" height={190}>
-                <AreaChart data={m.riskTrend} margin={{ top: 4, right: 4, left: -22, bottom: 0 }}>
+                <AreaChart
+                  data={m.riskTrend.length ? m.riskTrend : [{ month: "Start", score: 0 }]}
+                  margin={{ top: 4, right: 4, left: -22, bottom: 0 }}
+                >
                   <defs>
                     <linearGradient id="riskGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.18} />
@@ -206,7 +209,9 @@ export default function DashboardPage() {
               <CardTitle className="text-[15px] font-semibold text-slate-900 tracking-tight">
                 Risk by Category
               </CardTitle>
-              <p className="text-[13px] text-slate-400 mt-0.5">Weighted across 5 systems</p>
+              <p className="text-[13px] text-slate-400 mt-0.5">
+                Weighted across {m.totalSystems} systems
+              </p>
             </CardHeader>
             <CardContent className="px-6 pb-5 space-y-4">
               {m.riskByCategory.map((cat) => (
@@ -254,27 +259,37 @@ export default function DashboardPage() {
               </div>
             </CardHeader>
             <CardContent className="px-4 pb-4">
-              {recentSystems.map((sys) => (
-                <Link
-                  key={sys.id}
-                  href={`/systems/${sys.id}`}
-                  className="flex items-center gap-4 px-3 py-3 rounded-xl hover:bg-blue-50 transition-colors cursor-pointer group"
-                >
-                  <div className="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0">
-                    <Bot className="w-4.5 h-4.5 text-blue-600" strokeWidth={1.8} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[15px] font-semibold text-slate-900 truncate group-hover:text-blue-600 transition-colors leading-tight">
-                      {sys.name}
-                    </p>
-                    <p className="text-[13px] text-slate-400 mt-0.5 leading-none">{sys.department}</p>
-                  </div>
-                  <div className="flex items-center gap-2.5 flex-shrink-0">
-                    <span className="text-[15px] font-bold text-slate-800">{sys.riskScore.overall}</span>
-                    <RiskBadge level={sys.riskClassification} />
-                  </div>
-                </Link>
-              ))}
+              {recentSystems.length === 0 ? (
+                <div className="px-3 py-8 text-center">
+                  <Bot className="mx-auto mb-3 h-9 w-9 text-slate-300" />
+                  <p className="font-semibold text-slate-700">Noch keine AI-Systeme</p>
+                  <Link href="/systems" className="mt-2 inline-flex text-blue-600 font-semibold">
+                    Erstes System anlegen
+                  </Link>
+                </div>
+              ) : (
+                recentSystems.map((sys) => (
+                  <Link
+                    key={sys.id}
+                    href={`/systems/${sys.id}`}
+                    className="flex items-center gap-4 px-3 py-3 rounded-xl hover:bg-blue-50 transition-colors cursor-pointer group"
+                  >
+                    <div className="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0">
+                      <Bot className="w-4.5 h-4.5 text-blue-600" strokeWidth={1.8} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[15px] font-semibold text-slate-900 truncate group-hover:text-blue-600 transition-colors leading-tight">
+                        {sys.name}
+                      </p>
+                      <p className="text-[13px] text-slate-400 mt-0.5 leading-none">{sys.department}</p>
+                    </div>
+                    <div className="flex items-center gap-2.5 flex-shrink-0">
+                      <span className="text-[15px] font-bold text-slate-800">{sys.riskScore.overall}</span>
+                      <RiskBadge level={sys.riskClassification} />
+                    </div>
+                  </Link>
+                ))
+              )}
             </CardContent>
           </Card>
 
@@ -294,33 +309,43 @@ export default function DashboardPage() {
               </div>
             </CardHeader>
             <CardContent className="px-4 pb-4 space-y-1">
-              {topRecs.map((rec) => (
-                <div
-                  key={rec.id}
-                  className="flex items-start gap-3.5 px-3 py-3 rounded-xl hover:bg-blue-50 transition-colors"
-                >
-                  <div
-                    className={`w-2 h-2 rounded-full mt-[5px] flex-shrink-0 ${
-                      rec.priority === "Critical" ? "bg-red-500" : "bg-orange-400"
-                    }`}
-                  />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[15px] font-semibold text-slate-900 leading-snug">{rec.title}</p>
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className="text-[13px] text-slate-400">{rec.affectedSystemName}</span>
-                      <span className="text-slate-200">·</span>
-                      <span
-                        className={`text-[13px] font-semibold ${
-                          rec.priority === "Critical" ? "text-red-600" : "text-orange-500"
-                        }`}
-                      >
-                        {rec.priority}
-                      </span>
-                    </div>
-                  </div>
-                  <Clock className="w-3.5 h-3.5 text-slate-300 flex-shrink-0 mt-0.5" />
+              {topRecs.length === 0 ? (
+                <div className="px-3 py-8 text-center">
+                  <Lightbulb className="mx-auto mb-3 h-9 w-9 text-slate-300" />
+                  <p className="font-semibold text-slate-700">Noch keine Maßnahmen</p>
+                  <Link href="/recommendations" className="mt-2 inline-flex text-blue-600 font-semibold">
+                    Maßnahme erfassen
+                  </Link>
                 </div>
-              ))}
+              ) : (
+                topRecs.map((rec) => (
+                  <div
+                    key={rec.id}
+                    className="flex items-start gap-3.5 px-3 py-3 rounded-xl hover:bg-blue-50 transition-colors"
+                  >
+                    <div
+                      className={`w-2 h-2 rounded-full mt-[5px] flex-shrink-0 ${
+                        rec.priority === "Critical" ? "bg-red-500" : "bg-orange-400"
+                      }`}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[15px] font-semibold text-slate-900 leading-snug">{rec.title}</p>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-[13px] text-slate-400">{rec.affectedSystemName}</span>
+                        <span className="text-slate-200">·</span>
+                        <span
+                          className={`text-[13px] font-semibold ${
+                            rec.priority === "Critical" ? "text-red-600" : "text-orange-500"
+                          }`}
+                        >
+                          {rec.priority}
+                        </span>
+                      </div>
+                    </div>
+                    <Clock className="w-3.5 h-3.5 text-slate-300 flex-shrink-0 mt-0.5" />
+                  </div>
+                ))
+              )}
             </CardContent>
           </Card>
         </div>
@@ -341,8 +366,8 @@ export default function DashboardPage() {
                 {[
                   { label: "Total Vendors",  value: m.activeVendors,   color: "text-slate-900" },
                   { label: "High Risk",      value: m.highRiskVendors, color: "text-red-600"   },
-                  { label: "With DPA",       value: 5,                  color: "text-emerald-600" },
-                  { label: "Pending Review", value: 1,                  color: "text-amber-600" },
+                  { label: "With Docs",      value: data.vendors.filter((v) => v.complianceDocsAvailable).length, color: "text-emerald-600" },
+                  { label: "Pending Review", value: data.vendors.filter((v) => !v.complianceDocsAvailable).length, color: "text-amber-600" },
                 ].map((item) => (
                   <div key={item.label} className="flex items-center justify-between py-2 border-b border-blue-50 last:border-0">
                     <span className="text-[13px] text-slate-500">{item.label}</span>
@@ -362,10 +387,10 @@ export default function DashboardPage() {
               </CardHeader>
               <CardContent className="px-5 pb-4 space-y-0.5">
                 {[
-                  { label: "Pass",    value: 5, color: "text-emerald-600", dot: "bg-emerald-500" },
-                  { label: "Warning", value: 3, color: "text-amber-600",   dot: "bg-amber-500"   },
-                  { label: "Fail",    value: 1, color: "text-red-600",     dot: "bg-red-500"     },
-                  { label: "Unknown", value: 1, color: "text-slate-400",   dot: "bg-slate-300"   },
+                  { label: "Pass",    value: data.cyberChecks.filter((c) => c.status === "Pass").length, color: "text-emerald-600", dot: "bg-emerald-500" },
+                  { label: "Warning", value: data.cyberChecks.filter((c) => c.status === "Warning").length, color: "text-amber-600",   dot: "bg-amber-500"   },
+                  { label: "Fail",    value: data.cyberChecks.filter((c) => c.status === "Fail").length, color: "text-red-600",     dot: "bg-red-500"     },
+                  { label: "Unknown", value: data.cyberChecks.filter((c) => c.status === "Unknown").length, color: "text-slate-400",   dot: "bg-slate-300"   },
                 ].map((item) => (
                   <div key={item.label} className="flex items-center justify-between py-2 border-b border-blue-50 last:border-0">
                     <div className="flex items-center gap-2">
@@ -388,21 +413,27 @@ export default function DashboardPage() {
               </div>
             </CardHeader>
             <CardContent className="px-5 pb-4 space-y-3">
-              {recentAudit.map((log) => (
-                <div key={log.id} className="flex items-start gap-3">
-                  <div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-[7px] flex-shrink-0" />
-                  <div className="min-w-0">
-                    <p className="text-[15px] font-medium text-slate-800 leading-snug">{log.action}</p>
-                    <p className="text-[13px] text-slate-400 mt-0.5">
-                      {log.user} ·{" "}
-                      {new Date(log.timestamp).toLocaleDateString("de-DE", {
-                        day: "numeric",
-                        month: "short",
-                      })}
-                    </p>
+              {recentAudit.length === 0 ? (
+                <p className="py-8 text-center text-[14px] text-slate-500">
+                  Aktivitäten erscheinen, sobald du Daten speicherst.
+                </p>
+              ) : (
+                recentAudit.map((log) => (
+                  <div key={log.id} className="flex items-start gap-3">
+                    <div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-[7px] flex-shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-[15px] font-medium text-slate-800 leading-snug">{log.action}</p>
+                      <p className="text-[13px] text-slate-400 mt-0.5">
+                        {log.user} ·{" "}
+                        {new Date(log.timestamp).toLocaleDateString("de-DE", {
+                          day: "numeric",
+                          month: "short",
+                        })}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </CardContent>
           </Card>
         </div>

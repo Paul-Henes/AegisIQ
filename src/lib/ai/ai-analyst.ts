@@ -12,94 +12,6 @@ export interface AIAnalystContext {
   recommendations: Recommendation[];
 }
 
-const CANNED_RESPONSES: Record<string, string> = {
-  default: `Based on your current AI portfolio assessment, here are the key observations:
-
-**Portfolio Overview**
-Your organization operates 5 AI systems with an overall risk score of 58/100 (High). The critical concern is the Recruitment Screening Assistant, which carries the highest risk score at 82/100.
-
-**Immediate Priorities**
-1. The Recruitment Screening Assistant requires urgent governance controls — it operates without mandatory human oversight and no bias testing has been completed.
-2. Two admin accounts lack MFA — this is a quick win that should be resolved within 30 days.
-3. Vulnerable Node.js and Log4j instances need patching immediately.
-
-What would you like to explore in more detail?`,
-
-  oversight: `**Human Oversight Assessment**
-
-Systems requiring immediate oversight improvements:
-
-• **Recruitment Screening Assistant (Critical)** — AI makes candidate shortlisting decisions with no mandatory human review gate. This creates both operational and legal risk, particularly under EU AI Act Article 9 requirements for high-risk systems.
-
-• **Customer Support Chatbot (High)** — Escalation thresholds to human agents are not formally defined. Recommend documenting specific conditions that trigger mandatory handoff.
-
-**Recommended Actions**
-- Define a formal human-in-the-loop policy for all High/Critical systems
-- Establish override mechanisms so human reviewers can countermand AI decisions
-- Document accountability assignments for each AI system's outputs`,
-
-  vendor: `**Vendor Dependency Analysis**
-
-Your highest-dependency vendors carrying the most risk:
-
-1. **OpenAI** (Risk Score: 72) — Core dependency for your customer-facing chatbot. Processes customer PII. While a DPA is in place, subprocessor changes should be monitored quarterly. Single-vendor dependency for a critical production system.
-
-2. **Workday AI** (Risk Score: 68) — Powers your Recruitment Screening Assistant. AI features carry High-Risk classification signals under EU AI Act. No bias audit completed.
-
-3. **Salesforce** (Risk Score: 38) — Adequate security posture. Einstein AI features require governance review.
-
-**Recommended Mitigation**
-- Develop a contingency plan for OpenAI service disruption
-- Negotiate audit rights with AI vendors handling personal data
-- Review all AI vendor contracts for model change notification clauses`,
-
-  priorities: `**30-Day Risk Reduction Roadmap**
-
-Based on effort vs. impact analysis:
-
-**Week 1 — Quick Wins (Low effort, High impact)**
-- Enforce MFA for all 32 admin accounts
-- Add AI disclosure notice to Customer Support Chatbot
-- Upgrade DMARC policy from 'none' to 'quarantine'
-
-**Week 2 — Technical Fixes**
-- Patch Node.js 16 to v20 LTS on affected services
-- Update Log4j to latest version on monitoring stack
-
-**Week 3-4 — Process Work**
-- Initiate bias audit procurement for Recruitment AI
-- Define human oversight escalation thresholds for chatbot
-- Document PII data flow for Customer Support Chatbot → OpenAI
-
-**30-Day Expected Outcome**
-Implementing these items should reduce your overall risk score from 58 to approximately 44-48 (Medium), eliminating the most acute cyber and governance gaps.`,
-
-  plan: `**30/60/90 Day Risk Reduction Plan**
-
-**Days 1–30: Address Critical & Cyber Gaps**
-- Patch EOL software (Node.js 16, Log4j 2.14)
-- Enforce MFA for admin accounts
-- Add AI transparency disclosure to chatbot
-- Upgrade DMARC to quarantine policy
-
-**Days 31–60: Governance & Vendor Controls**
-- Complete bias audit procurement for Recruitment AI
-- Define and document human oversight protocols for all High/Critical systems
-- Conduct formal EU AI Act gap assessment for Recruitment Screening Assistant
-- Document data flows for all external AI vendor integrations
-
-**Days 61–90: Compliance & Maturity**
-- Implement AI incident response playbook
-- Extend log retention to 90+ days
-- Implement Content-Security-Policy headers
-- Complete first formal AI management system review
-
-**Expected Risk Score Trajectory**
-- Day 30: ~48 (Medium)
-- Day 60: ~40 (Medium)
-- Day 90: ~32 (Medium, trending to Low)`,
-};
-
 function detectIntent(message: string): string {
   const lower = message.toLowerCase();
   if (lower.includes("oversight") || lower.includes("human") || lower.includes("review")) return "oversight";
@@ -109,14 +21,105 @@ function detectIntent(message: string): string {
   return "default";
 }
 
+function average(values: number[]) {
+  if (values.length === 0) return 0;
+  return Math.round(values.reduce((sum, value) => sum + value, 0) / values.length);
+}
+
+function topSystems(systems: AISystem[]) {
+  return systems
+    .filter((system) => system.riskScore.overall > 0)
+    .sort((a, b) => b.riskScore.overall - a.riskScore.overall)
+    .slice(0, 3);
+}
+
+function topRecommendations(recommendations: Recommendation[]) {
+  const priorityOrder = { Critical: 4, High: 3, Medium: 2, Low: 1 };
+  return [...recommendations]
+    .filter((rec) => rec.status !== "Resolved")
+    .sort((a, b) => priorityOrder[b.priority] - priorityOrder[a.priority])
+    .slice(0, 5);
+}
+
+function emptyPortfolioResponse() {
+  return `**No workspace data yet**
+
+Start by adding your company profile, at least one AI system, and a risk assessment. Once those are in place, I can use your real workspace data to identify priorities, vendor dependencies, and 30/60/90 day remediation plans.
+
+**Recommended start**
+1. Fill out Settings
+2. Add an AI system
+3. Run a Risk Assessment
+4. Add remediation actions under Recommendations`;
+}
+
+function responseFor(intent: string, context: AIAnalystContext) {
+  const systems = topSystems(context.systems);
+  const vendors = [...context.vendors].sort((a, b) => b.riskScore - a.riskScore).slice(0, 3);
+  const recommendations = topRecommendations(context.recommendations);
+  const overall = average(context.systems.map((system) => system.riskScore.overall));
+
+  if (context.systems.length === 0 && context.vendors.length === 0 && context.recommendations.length === 0) {
+    return emptyPortfolioResponse();
+  }
+
+  if (intent === "vendor") {
+    return `**Vendor Dependency Analysis**
+
+${vendors.length ? vendors.map((vendor, index) => `${index + 1}. **${vendor.name}** (${vendor.riskRating}, ${vendor.riskScore}/100) — ${vendor.serviceType}. ${vendor.notes || "Review contract, subprocessors, and data exposure."}`).join("\n") : "No vendors have been added yet."}
+
+**Next step**
+For High/Critical vendors, review DPA coverage, subprocessor transparency, audit rights, data exposure, and exit planning.`;
+  }
+
+  if (intent === "oversight") {
+    const oversightSystems = context.systems.filter((system) =>
+      ["High", "Critical"].includes(system.riskClassification)
+    );
+    return `**Human Oversight Focus**
+
+${oversightSystems.length ? oversightSystems.map((system) => `- **${system.name}** (${system.riskClassification}, ${system.riskScore.overall}/100): Owner ${system.businessOwner || "not assigned"}`).join("\n") : "No High/Critical systems have been assessed yet."}
+
+**Recommendation**
+Define review gates, override rights, and clear accountability for each system with Medium or higher risk.`;
+  }
+
+  if (intent === "priorities" || intent === "plan") {
+    return `**Prioritized roadmap based on your data**
+
+**0-30 days**
+${recommendations.slice(0, 2).map((rec) => `- ${rec.title} (${rec.priority})`).join("\n") || "- Add your first Critical/High recommendation"}
+
+**31-60 days**
+- Complete vendor and cyber checks for all production systems
+- Document governance and compliance gaps in Framework Mapping
+
+**61-90 days**
+- Review progress, close open remediation actions, and generate an executive report
+- Update assessments after material system changes`;
+  }
+
+  return `**Portfolio Overview**
+
+- AI systems: **${context.systems.length}**
+- Vendors: **${context.vendors.length}**
+- Open recommendations: **${recommendations.length}**
+- Current average risk score: **${overall}/100**
+
+**Top risk systems**
+${systems.length ? systems.map((system) => `- **${system.name}**: ${system.riskScore.overall}/100 (${system.riskClassification})`).join("\n") : "- No assessed systems yet"}
+
+**Immediate priorities**
+${recommendations.length ? recommendations.slice(0, 3).map((rec) => `- ${rec.title} (${rec.priority})`).join("\n") : "- Add recommendations manually or derive them from assessments"}`;
+}
+
 export async function queryAIAnalyst(
   message: string,
   context: AIAnalystContext
 ): Promise<string> {
-  void context;
   // Simulate API latency
   await new Promise((resolve) => setTimeout(resolve, 800 + Math.random() * 600));
 
   const intent = detectIntent(message);
-  return CANNED_RESPONSES[intent] ?? CANNED_RESPONSES.default;
+  return responseFor(intent, context);
 }

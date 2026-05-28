@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Header } from "@/components/layout/Header";
 import { Card, CardContent } from "@/components/ui/card";
-import { mockFrameworkMappings } from "@/lib/data/mock-data";
+import { useWorkspace } from "@/lib/data/workspace-store";
 import { BookOpen, AlertCircle, CheckCircle2, Clock, XCircle } from "lucide-react";
 
 const READINESS_CONFIG: Record<string, { color: string; icon: typeof CheckCircle2; bar: string }> = {
@@ -31,14 +31,15 @@ const FRAMEWORK_DESCRIPTIONS: Record<string, string> = {
 };
 
 export default function FrameworkPage() {
+  const { data } = useWorkspace();
   const [activeFramework, setActiveFramework] = useState<string>("All");
 
   const mappings = activeFramework === "All"
-    ? mockFrameworkMappings
-    : mockFrameworkMappings.filter((m) => m.framework === activeFramework);
+    ? data.frameworkMappings
+    : data.frameworkMappings.filter((m) => m.framework === activeFramework);
 
   const frameworkStats = FRAMEWORKS.map((fw) => {
-    const fwMappings = mockFrameworkMappings.filter((m) => m.framework === fw);
+    const fwMappings = data.frameworkMappings.filter((m) => m.framework === fw);
     const avgReadiness = fwMappings.length
       ? Math.round(fwMappings.reduce((s, m) => s + READINESS_SCORE[m.readinessLevel], 0) / fwMappings.length)
       : 0;

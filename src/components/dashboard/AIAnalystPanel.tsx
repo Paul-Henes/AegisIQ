@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Bot, Send, Loader2, Sparkles } from "lucide-react";
 import { queryAIAnalyst, type AIAnalystMessage } from "@/lib/ai/ai-analyst";
-import { mockAISystems, mockVendors, mockRecommendations } from "@/lib/data/mock-data";
+import { useWorkspace } from "@/lib/data/workspace-store";
 import ReactMarkdown from "react-markdown";
 
 const QUICK_PROMPTS = [
@@ -16,11 +16,12 @@ const QUICK_PROMPTS = [
 ];
 
 export function AIAnalystPanel() {
+  const { data } = useWorkspace();
   const [messages, setMessages] = useState<AIAnalystMessage[]>([
     {
       role: "assistant",
       content:
-        "Hello. I'm your AI Risk Analyst. I can summarise your portfolio's current risk posture, identify priority gaps, and help you plan remediation steps. What would you like to explore?",
+        "Hello. I'm your AI Risk Analyst. Once you add systems, vendors, assessments, and actions, I can summarise your portfolio's risk posture and help you plan remediation steps.",
       timestamp: new Date().toISOString(),
     },
   ]);
@@ -53,9 +54,9 @@ export function AIAnalystPanel() {
 
     try {
       const response = await queryAIAnalyst(message, {
-        systems: mockAISystems,
-        vendors: mockVendors,
-        recommendations: mockRecommendations,
+        systems: data.systems,
+        vendors: data.vendors,
+        recommendations: data.recommendations,
       });
 
       setMessages((prev) => [

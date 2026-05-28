@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { WorkspaceProvider } from "@/lib/data/workspace-store";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -22,12 +23,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={inter.variable}>
       <body className="bg-[#edf5ff] text-slate-900">
         <TooltipProvider>
-          <div className="flex min-h-screen">
-            <Sidebar />
-            <main className="flex-1 pt-16 lg:ml-72 lg:pt-0 flex flex-col min-h-screen">
-              {children}
-            </main>
-          </div>
+          <WorkspaceProvider>
+            <div className="flex min-h-screen">
+              <Sidebar />
+              <main className="flex-1 pt-16 lg:ml-72 lg:pt-0 flex flex-col min-h-screen">
+                {children}
+              </main>
+            </div>
+          </WorkspaceProvider>
         </TooltipProvider>
       </body>
     </html>

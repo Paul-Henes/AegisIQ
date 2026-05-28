@@ -1,10 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Header } from "@/components/layout/Header";
 import { Card, CardContent } from "@/components/ui/card";
-import { mockRecommendations } from "@/lib/data/mock-data";
-import { Lightbulb, Search, TrendingDown, Calendar, User } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { useWorkspace } from "@/lib/data/workspace-store";
+import { Lightbulb, Search, TrendingDown, Calendar, User, Plus } from "lucide-react";
+import type { Recommendation } from "@/lib/types";
 
 const PRIORITY_STYLES: Record<string, string> = {
   Critical: "bg-red-50    text-red-700    ring-1 ring-red-200",
@@ -30,11 +38,25 @@ const CATEGORY_STYLE: Record<string, { bg: string; text: string; letter: string 
 };
 
 export default function RecommendationsPage() {
+  const { data, addRecommendation } = useWorkspace();
   const [search, setSearch]               = useState("");
   const [filterPriority, setFilterPriority] = useState("All");
   const [filterStatus, setFilterStatus]   = useState("All");
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({
+    title: "",
+    description: "",
+    affectedSystemName: "",
+    priority: "Medium" as Recommendation["priority"],
+    estimatedEffort: "Medium" as Recommendation["estimatedEffort"],
+    expectedRiskReduction: 5,
+    owner: "",
+    status: "Open" as Recommendation["status"],
+    dueDate: "",
+    category: "governance" as Recommendation["category"],
+  });
 
-  const filtered = mockRecommendations.filter((r) => {
+  const filtered = data.recommendations.filter((r) => {
     const q = search.toLowerCase();
     const matchSearch = r.title.toLowerCase().includes(q) || r.affectedSystemName.toLowerCase().includes(q);
     const matchPriority = filterPriority === "All" || r.priority === filterPriority;
@@ -42,16 +64,77 @@ export default function RecommendationsPage() {
     return matchSearch && matchPriority && matchStatus;
   });
 
-  const openCount     = mockRecommendations.filter((r) => r.status === "Open").length;
-  const inProgCount   = mockRecommendations.filter((r) => r.status === "In Progress").length;
-  const critCount     = mockRecommendations.filter((r) => r.priority === "Critical").length;
-  const totalReduce   = mockRecommendations.reduce((s, r) => s + r.expectedRiskReduction, 0);
+  const openCount     = data.recommendations.filter((r) => r.status === "Open").length;
+  const inProgCount   = data.recommendations.filter((r) => r.status === "In Progress").length;
+  const critCount     = data.recommendations.filter((r) => r.priority === "Critical").length;
+  const totalReduce   = data.recommendations.reduce((s, r) => s + r.expectedRiskReduction, 0);
+
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!form.title.trim()) return;
+    const system = data.systems.find((item) => item.name === form.affectedSystemName);
+    addRecommendation({
+      ...form,
+      title: form.title.trim(),
+      description: form.description.trim(),
+      affectedSystemId: system?.id ?? null,
+      affectedVendorId: null,
+      affectedSystemName: form.affectedSystemName || "Portfolio",
+      expectedRiskReduction: Number(form.expectedRiskReduction),
+      owner: form.owner.trim() || "Unassigned",
+      dueDate: form.dueDate || new Date().toISOString().slice(0, 10),
+    });
+    setOpen(false);
+    setForm({
+      title: "",
+      description: "",
+      affectedSystemName: "",
+      priority: "Medium",
+      estimatedEffort: "Medium",
+      expectedRiskReduction: 5,
+      owner: "",
+      status: "Open",
+      dueDate: "",
+      category: "governance",
+    });
+  }
+
+  const inputClass = "w-full rounded-lg border border-slate-200 bg-white px-3.5 py-3 text-[15px] text-slate-900 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100";
 
   return (
     <div className="flex-1">
       <Header
         title="Recommendations"
-        subtitle={`${mockRecommendations.length} total · ${critCount} critical · ${openCount} open`}
+        subtitle={`${data.recommendations.length} total · ${critCount} critical · ${openCount} open`}
+        actions={
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white text-[15px] font-semibold rounded-lg hover:bg-blue-700 transition-colors cursor-pointer">
+              <Plus className="w-4 h-4" />
+              Add Action
+            </DialogTrigger>
+            <DialogContent className="max-w-3xl p-6">
+              <DialogHeader>
+                <DialogTitle className="text-[22px] font-bold">Maßnahme erfassen</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleSubmit} className="grid gap-4">
+                <input className={inputClass} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Title" required />
+                <textarea className={`${inputClass} min-h-24`} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Description" />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <input className={inputClass} list="systems-list" value={form.affectedSystemName} onChange={(e) => setForm({ ...form, affectedSystemName: e.target.value })} placeholder="Affected system or Portfolio" />
+                  <datalist id="systems-list">{data.systems.map((system) => <option key={system.id} value={system.name} />)}</datalist>
+                  <input className={inputClass} value={form.owner} onChange={(e) => setForm({ ...form, owner: e.target.value })} placeholder="Owner" />
+                  <input className={inputClass} type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />
+                  <input className={inputClass} type="number" min={0} max={100} value={form.expectedRiskReduction} onChange={(e) => setForm({ ...form, expectedRiskReduction: Number(e.target.value) })} placeholder="Risk reduction pts" />
+                  <select className={inputClass} value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value as Recommendation["priority"] })}>{["Low", "Medium", "High", "Critical"].map((item) => <option key={item}>{item}</option>)}</select>
+                  <select className={inputClass} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as Recommendation["status"] })}>{["Open", "In Progress", "Resolved", "Accepted Risk"].map((item) => <option key={item}>{item}</option>)}</select>
+                  <select className={inputClass} value={form.estimatedEffort} onChange={(e) => setForm({ ...form, estimatedEffort: e.target.value as Recommendation["estimatedEffort"] })}>{["Low", "Medium", "High"].map((item) => <option key={item}>{item}</option>)}</select>
+                  <select className={inputClass} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as Recommendation["category"] })}>{Object.keys(CATEGORY_STYLE).map((item) => <option key={item}>{item}</option>)}</select>
+                </div>
+                <button type="submit" className="justify-self-end rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700">Maßnahme speichern</button>
+              </form>
+            </DialogContent>
+          </Dialog>
+        }
       />
 
       <div className="p-8 space-y-6">

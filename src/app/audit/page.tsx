@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Header } from "@/components/layout/Header";
 import { Card, CardContent } from "@/components/ui/card";
-import { mockAuditLogs } from "@/lib/data/mock-data";
+import { useWorkspace } from "@/lib/data/workspace-store";
 import { ClipboardList, Search, User, Clock, FileText, Bot, Building2, Shield, Settings } from "lucide-react";
 import type { AuditLog } from "@/lib/types";
 
@@ -35,10 +35,11 @@ function formatTimestamp(iso: string): { date: string; time: string } {
 }
 
 export default function AuditPage() {
+  const { data } = useWorkspace();
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState("All");
 
-  const filtered = mockAuditLogs.filter((log) => {
+  const filtered = data.auditLogs.filter((log) => {
     const matchesSearch =
       log.action.toLowerCase().includes(search.toLowerCase()) ||
       log.user.toLowerCase().includes(search.toLowerCase()) ||
@@ -53,17 +54,17 @@ export default function AuditPage() {
     <div className="flex-1">
       <Header
         title="Audit Trail"
-        subtitle={`${mockAuditLogs.length} logged events · Showing recent activity`}
+        subtitle={`${data.auditLogs.length} logged events · Showing recent activity`}
       />
 
       <div className="p-8 space-y-6">
         {/* Summary */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[
-            { label: "Total Events", value: mockAuditLogs.length, color: "text-slate-900" },
-            { label: "Assessments", value: mockAuditLogs.filter((l) => l.affectedObjectType === "assessment").length, color: "text-blue-600" },
-            { label: "Reviews", value: mockAuditLogs.filter((l) => l.actionType === "reviewed").length, color: "text-amber-600" },
-            { label: "Reports Generated", value: mockAuditLogs.filter((l) => l.actionType === "generated").length, color: "text-purple-600" },
+            { label: "Total Events", value: data.auditLogs.length, color: "text-slate-900" },
+            { label: "Assessments", value: data.auditLogs.filter((l) => l.affectedObjectType === "assessment").length, color: "text-blue-600" },
+            { label: "Reviews", value: data.auditLogs.filter((l) => l.actionType === "reviewed").length, color: "text-amber-600" },
+            { label: "Reports Generated", value: data.auditLogs.filter((l) => l.actionType === "generated").length, color: "text-purple-600" },
           ].map((item) => (
             <Card key={item.label} className="border-blue-100 shadow-none">
               <CardContent className="p-5">

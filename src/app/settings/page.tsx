@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { Header } from "@/components/layout/Header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { mockCompany } from "@/lib/data/mock-data";
+import { useWorkspace } from "@/lib/data/workspace-store";
 import { Building2, User, Shield, Save, CheckCircle2 } from "lucide-react";
 import type { Company } from "@/lib/types";
 
 export default function SettingsPage() {
-  const [form, setForm] = useState<Company>({ ...mockCompany });
+  const { data, updateCompany, resetWorkspace } = useWorkspace();
+  const [form, setForm] = useState<Company>({ ...data.company });
   const [saved, setSaved] = useState(false);
 
   function handleChange(field: keyof Company, value: string | string[]) {
@@ -17,6 +18,7 @@ export default function SettingsPage() {
   }
 
   function handleSave() {
+    updateCompany(form);
     setSaved(true);
     setTimeout(() => setSaved(false), 3000);
   }
@@ -193,6 +195,24 @@ export default function SettingsPage() {
             <span className="text-[13px] text-slate-400">·</span>
             <span className="text-[13px] text-slate-400">Build: MVP</span>
           </div>
+        </div>
+
+        <div className="p-5 bg-red-50 border border-red-200 rounded-2xl">
+          <p className="text-[14px] font-semibold text-red-800 mb-2">Workspace zurücksetzen</p>
+          <p className="text-[13px] text-red-700 leading-relaxed">
+            Entfernt alle lokal gespeicherten Systeme, Vendors, Assessments, Empfehlungen, Reports und Einstellungen aus diesem Browser.
+          </p>
+          <button
+            onClick={() => {
+              if (window.confirm("Alle lokalen AegisIQ-Daten wirklich löschen?")) {
+                resetWorkspace();
+                setForm({ ...data.company, name: "", contactPerson: "", contactEmail: "" });
+              }
+            }}
+            className="mt-4 rounded-lg bg-red-600 px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-red-700"
+          >
+            Lokale Daten löschen
+          </button>
         </div>
       </div>
     </div>

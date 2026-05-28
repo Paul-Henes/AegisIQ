@@ -1,9 +1,18 @@
 "use client";
 
+import { useState, type FormEvent } from "react";
 import { Header } from "@/components/layout/Header";
 import { Card, CardContent } from "@/components/ui/card";
-import { mockCyberChecks } from "@/lib/data/mock-data";
-import { CheckCircle2, AlertTriangle, XCircle, HelpCircle, RefreshCw } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { useWorkspace } from "@/lib/data/workspace-store";
+import { CheckCircle2, AlertTriangle, XCircle, HelpCircle, Plus } from "lucide-react";
+import type { CyberCheck } from "@/lib/types";
 
 const STATUS_CONFIG = {
   Pass: {
@@ -49,25 +58,73 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 export default function CyberPage() {
-  const checks = mockCyberChecks;
+  const { data, addCyberCheck } = useWorkspace();
+  const checks = data.cyberChecks;
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({
+    name: "",
+    category: "web" as CyberCheck["category"],
+    status: "Unknown" as CyberCheck["status"],
+    description: "",
+    details: "",
+    severity: "Medium" as CyberCheck["severity"],
+    recommendation: "",
+  });
   const pass = checks.filter((c) => c.status === "Pass").length;
   const warn = checks.filter((c) => c.status === "Warning").length;
   const fail = checks.filter((c) => c.status === "Fail").length;
   const unknown = checks.filter((c) => c.status === "Unknown").length;
-  const passRate = Math.round((pass / checks.length) * 100);
+  const passRate = checks.length ? Math.round((pass / checks.length) * 100) : 0;
 
   const categories = [...new Set(checks.map((c) => c.category))];
+
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!form.name.trim()) return;
+    addCyberCheck({ ...form, name: form.name.trim() });
+    setOpen(false);
+    setForm({
+      name: "",
+      category: "web",
+      status: "Unknown",
+      description: "",
+      details: "",
+      severity: "Medium",
+      recommendation: "",
+    });
+  }
+
+  const inputClass = "w-full rounded-lg border border-slate-200 bg-white px-3.5 py-3 text-[15px] text-slate-900 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100";
 
   return (
     <div className="flex-1">
       <Header
         title="Cyber Risk Checks"
-        subtitle={`${checks.length} checks · ${passRate}% pass rate · Last scanned November 22, 2025`}
+        subtitle={`${checks.length} checks · ${passRate}% pass rate`}
         actions={
-          <button className="flex items-center gap-2 px-4 py-2 border border-slate-200 text-slate-700 text-[13px] font-semibold rounded-lg hover:bg-blue-50 transition-colors cursor-pointer">
-            <RefreshCw className="w-4 h-4" strokeWidth={2} />
-            Re-scan
-          </button>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white text-[15px] font-semibold rounded-lg hover:bg-blue-700 transition-colors cursor-pointer">
+              <Plus className="w-4 h-4" strokeWidth={2} />
+              Add Check
+            </DialogTrigger>
+            <DialogContent className="max-w-3xl p-6">
+              <DialogHeader>
+                <DialogTitle className="text-[22px] font-bold">Cyber Check erfassen</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleSubmit} className="grid gap-4">
+                <input className={inputClass} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Check name" required />
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <select className={inputClass} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as CyberCheck["category"] })}>{["email", "web", "access", "monitoring", "network"].map((item) => <option key={item}>{item}</option>)}</select>
+                  <select className={inputClass} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as CyberCheck["status"] })}>{["Pass", "Warning", "Fail", "Unknown"].map((item) => <option key={item}>{item}</option>)}</select>
+                  <select className={inputClass} value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value as CyberCheck["severity"] })}>{["Low", "Medium", "High", "Critical"].map((item) => <option key={item}>{item}</option>)}</select>
+                </div>
+                <textarea className={`${inputClass} min-h-20`} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Description" />
+                <textarea className={`${inputClass} min-h-20`} value={form.details} onChange={(e) => setForm({ ...form, details: e.target.value })} placeholder="Technical details" />
+                <textarea className={`${inputClass} min-h-20`} value={form.recommendation} onChange={(e) => setForm({ ...form, recommendation: e.target.value })} placeholder="Recommended action" />
+                <button type="submit" className="justify-self-end rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700">Check speichern</button>
+              </form>
+            </DialogContent>
+          </Dialog>
         }
       />
 
@@ -104,9 +161,9 @@ export default function CyberPage() {
               </span>
             </div>
             <div className="w-full bg-slate-100 rounded-full h-2.5 flex overflow-hidden">
-              <div className="bg-emerald-500 h-2.5 transition-all" style={{ width: `${(pass / checks.length) * 100}%` }} />
-              <div className="bg-amber-500 h-2.5 transition-all" style={{ width: `${(warn / checks.length) * 100}%` }} />
-              <div className="bg-red-500 h-2.5 transition-all" style={{ width: `${(fail / checks.length) * 100}%` }} />
+              <div className="bg-emerald-500 h-2.5 transition-all" style={{ width: `${checks.length ? (pass / checks.length) * 100 : 0}%` }} />
+              <div className="bg-amber-500 h-2.5 transition-all" style={{ width: `${checks.length ? (warn / checks.length) * 100 : 0}%` }} />
+              <div className="bg-red-500 h-2.5 transition-all" style={{ width: `${checks.length ? (fail / checks.length) * 100 : 0}%` }} />
               <div className="bg-slate-300 h-2.5 flex-1" />
             </div>
             <div className="flex gap-5 mt-2.5">
@@ -125,7 +182,13 @@ export default function CyberPage() {
         </Card>
 
         {/* Checks by Category */}
-        {categories.map((cat) => {
+        {categories.length === 0 ? (
+          <div className="bg-white border border-slate-200 rounded-2xl p-16 text-center">
+            <HelpCircle className="w-10 h-10 text-slate-300 mx-auto mb-3" strokeWidth={1.5} />
+            <p className="text-slate-600 font-semibold text-[16px]">Noch keine Cyber Checks</p>
+            <p className="text-slate-400 text-[14px] mt-1">Erfasse manuelle Checks wie MFA, DMARC, CSP oder Logging.</p>
+          </div>
+        ) : categories.map((cat) => {
           const catChecks = checks.filter((c) => c.category === cat);
           return (
             <div key={cat}>

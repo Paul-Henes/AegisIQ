@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Header } from "@/components/layout/Header";
 import { RiskBadge } from "@/components/shared/RiskBadge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { mockAISystems, mockRiskAssessments, mockFrameworkMappings } from "@/lib/data/mock-data";
+import { useWorkspace } from "@/lib/data/workspace-store";
 import {
   Bot,
   User,
@@ -33,12 +33,13 @@ interface Props {
 
 export default function SystemDetailPage({ params }: Props) {
   const { id } = use(params);
-  const system = mockAISystems.find((s) => s.id === id);
+  const { data } = useWorkspace();
+  const system = data.systems.find((s) => s.id === id);
 
   if (!system) notFound();
 
-  const assessment = mockRiskAssessments.find((a) => a.systemId === id);
-  const frameworkMaps = mockFrameworkMappings.filter((f) => f.systemId === id);
+  const assessment = data.assessments.find((a) => a.systemId === id);
+  const frameworkMaps = data.frameworkMappings.filter((f) => f.systemId === id);
 
   const radarData = [
     { subject: "Data Risk", score: system.riskScore.dataRisk },

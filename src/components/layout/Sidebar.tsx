@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useWorkspace } from "@/lib/data/workspace-store";
 
 const navigation = [
   { name: "Dashboard",          href: "/",               icon: LayoutDashboard },
@@ -34,7 +35,15 @@ const navigation = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  const { data } = useWorkspace();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const contact = data.company.contactPerson || "Workspace User";
+  const initials = contact
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase() || "AI";
 
   const navItems = (
     <>
@@ -120,11 +129,13 @@ export function Sidebar() {
       <div className="px-4 py-4 border-t border-blue-900/40 flex-shrink-0">
         <div className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-blue-500/10 transition-colors cursor-pointer">
           <div className="w-11 h-11 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white text-[13px] font-bold flex-shrink-0 shadow-sm">
-            SB
+            {initials}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-blue-50 text-[15px] font-semibold truncate leading-tight">Sarah Brennan</p>
-            <p className="text-blue-200/65 text-[13px] truncate leading-tight mt-0.5">Risk Lead · NovaTech</p>
+            <p className="text-blue-50 text-[15px] font-semibold truncate leading-tight">{contact}</p>
+            <p className="text-blue-200/65 text-[13px] truncate leading-tight mt-0.5">
+              {data.company.name || "AegisIQ Workspace"}
+            </p>
           </div>
         </div>
       </div>

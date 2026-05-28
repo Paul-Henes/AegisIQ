@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Header } from "@/components/layout/Header";
 import { RiskBadge } from "@/components/shared/RiskBadge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { mockAISystems } from "@/lib/data/mock-data";
+import { useWorkspace } from "@/lib/data/workspace-store";
 import { buildRiskScore } from "@/lib/scoring/risk-scoring";
 import type { RiskFactor } from "@/lib/types";
 import { Bot, ChevronRight, ChevronLeft, CheckCircle2, Save } from "lucide-react";
@@ -35,13 +35,14 @@ const SCORE_LABELS: Record<number, string> = {
 type Step = "select" | "assess" | "results";
 
 export default function AssessmentPage() {
+  const { data, saveAssessment } = useWorkspace();
   const [step, setStep] = useState<Step>("select");
   const [selectedSystem, setSelectedSystem] = useState<string>("");
   const [scores, setScores] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [result, setResult] = useState<ReturnType<typeof buildRiskScore> | null>(null);
 
-  const system = mockAISystems.find((s) => s.id === selectedSystem);
+  const system = data.systems.find((s) => s.id === selectedSystem);
   const completedFactors = Object.keys(scores).length;
   const totalFactors = ASSESSMENT_FACTORS.length;
 
@@ -61,6 +62,12 @@ export default function AssessmentPage() {
     }));
     const riskScore = buildRiskScore(factors);
     setResult(riskScore);
+    if (system) {
+      const recommendations = factors
+        .filter((factor) => factor.score >= 4)
+        .map((factor) => `Reduce ${factor.name.toLowerCase()} risk for ${system.name}`);
+      saveAssessment(system.id, factors, riskScore, recommendations);
+    }
     setStep("results");
   }
 
@@ -96,7 +103,13 @@ export default function AssessmentPage() {
           <div className="space-y-4">
             <p className="text-[14px] text-slate-600">Select an AI system to assess:</p>
             <div className="grid gap-3">
-              {mockAISystems.map((sys) => (
+              {data.systems.length === 0 ? (
+                <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center">
+                  <Bot className="w-10 h-10 text-slate-300 mx-auto mb-3" strokeWidth={1.5} />
+                  <p className="text-[16px] font-semibold text-slate-700">Noch keine AI-Systeme vorhanden</p>
+                  <p className="text-[14px] text-slate-500 mt-1">Lege zuerst im AI Systems Inventory ein System an.</p>
+                </div>
+              ) : data.systems.map((sys) => (
                 <button
                   key={sys.id}
                   onClick={() => { setSelectedSystem(sys.id); setScores({}); }}
